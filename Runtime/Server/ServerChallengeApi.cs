@@ -907,5 +907,232 @@ namespace AccelByte.Server
                 callback?.Try(result);
             });
         }
+
+        internal void GetUserChallengeProgress(string userId
+            , string challengeCode
+            , GetUserChallengeProgressOptionalParameters optionalParameters
+            , ResultCallback<GoalProgressionResponse> callback)
+        {
+            Report.GetFunctionLog(GetType().Name, logger: optionalParameters?.Logger);
+
+            var error = ApiHelperUtils.CheckForNullOrEmpty(AuthToken
+                , Namespace_
+                , userId
+                , challengeCode);
+            if (error != null)
+            {
+                callback?.TryError(error);
+                return;
+            }
+
+            var queries = new Dictionary<string, string>();
+            if (!string.IsNullOrEmpty(optionalParameters?.GoalCode))
+            {
+                queries["goalCode"] = optionalParameters.GoalCode;
+            }
+            if (optionalParameters?.Tags != null && optionalParameters.Tags.Length > 0)
+            {
+                queries["tags"] = string.Join(",", optionalParameters.Tags);
+            }
+            if (optionalParameters?.DateTime != null)
+            {
+                queries["dateTime"] = AccelByte.Api.ChallengeApi.FormatChallengeTime(optionalParameters.DateTime.Value);
+            }
+            if (optionalParameters?.Offset != null)
+            {
+                queries["offset"] = optionalParameters.Offset.Value.ToString();
+            }
+            if (optionalParameters?.Limit != null)
+            {
+                queries["limit"] = optionalParameters.Limit.Value.ToString();
+            }
+
+            var request = HttpRequestBuilder.CreateGet(BaseUrl + "/v1/admin/namespaces/{namespace}/users/{userId}/progress/{challengeCode}")
+                .WithBearerAuth(AuthToken)
+                .Accepts(MediaType.ApplicationJson)
+                .WithPathParam("namespace", Namespace_)
+                .WithPathParam("userId", userId)
+                .WithPathParam("challengeCode", challengeCode)
+                .WithQueries(queries)
+                .GetResult();
+
+            var additionalParameters = AdditionalHttpParameters.CreateFromOptionalParameters(optionalParameters);
+
+            HttpOperator.SendRequest(additionalParameters, request, response =>
+            {
+                var result = response.TryParseJson<GoalProgressionResponse>();
+                callback?.Try(result);
+            });
+        }
+
+        internal void GetFailedGrants(GetFailedGrantsOptionalParameters optionalParameters
+            , ResultCallback<ChallengeFailedGrantsResponse> callback)
+        {
+            Report.GetFunctionLog(GetType().Name, logger: optionalParameters?.Logger);
+
+            var error = ApiHelperUtils.CheckForNullOrEmpty(AuthToken, Namespace_);
+            if (error != null)
+            {
+                callback?.TryError(error);
+                return;
+            }
+
+            var queries = new Dictionary<string, string>();
+            if (!string.IsNullOrEmpty(optionalParameters?.UserId))
+            {
+                queries["userId"] = optionalParameters.UserId;
+            }
+            if (!string.IsNullOrEmpty(optionalParameters?.ChallengeCode))
+            {
+                queries["challengeCode"] = optionalParameters.ChallengeCode;
+            }
+            if (optionalParameters?.Ambiguous != null)
+            {
+                queries["ambiguous"] = optionalParameters.Ambiguous.Value ? "true" : "false";
+            }
+            if (optionalParameters?.Offset != null)
+            {
+                queries["offset"] = optionalParameters.Offset.Value.ToString();
+            }
+            if (optionalParameters?.Limit != null)
+            {
+                queries["limit"] = optionalParameters.Limit.Value.ToString();
+            }
+
+            var request = HttpRequestBuilder.CreateGet(BaseUrl + "/v1/admin/namespaces/{namespace}/rewards/failed-grants")
+                .WithBearerAuth(AuthToken)
+                .Accepts(MediaType.ApplicationJson)
+                .WithPathParam("namespace", Namespace_)
+                .WithQueries(queries)
+                .GetResult();
+
+            var additionalParameters = AdditionalHttpParameters.CreateFromOptionalParameters(optionalParameters);
+
+            HttpOperator.SendRequest(additionalParameters, request, response =>
+            {
+                var result = response.TryParseJson<ChallengeFailedGrantsResponse>();
+                callback?.Try(result);
+            });
+        }
+
+        internal void RegrantUserRewards(string userId
+            , ChallengeRegrantRewardsRequest regrantRequest
+            , RegrantUserRewardsOptionalParameters optionalParameters
+            , ResultCallback<ChallengeRegrantRewardsResponse> callback)
+        {
+            Report.GetFunctionLog(GetType().Name, logger: optionalParameters?.Logger);
+
+            var error = ApiHelperUtils.CheckForNullOrEmpty(AuthToken
+                , Namespace_
+                , userId
+                , regrantRequest
+                , regrantRequest?.RewardIds);
+            if (error == null && regrantRequest.RewardIds.Length == 0)
+            {
+                error = new Error(ErrorCode.InvalidRequest, "RewardIds is empty.");
+            }
+            if (error != null)
+            {
+                callback?.TryError(error);
+                return;
+            }
+
+            var request = HttpRequestBuilder.CreatePost(BaseUrl + "/v1/admin/namespaces/{namespace}/users/{userId}/rewards/regrant")
+                .WithBearerAuth(AuthToken)
+                .WithContentType(MediaType.ApplicationJson)
+                .Accepts(MediaType.ApplicationJson)
+                .WithPathParam("namespace", Namespace_)
+                .WithPathParam("userId", userId)
+                .WithBody(regrantRequest.ToUtf8Json())
+                .GetResult();
+
+            var additionalParameters = AdditionalHttpParameters.CreateFromOptionalParameters(optionalParameters);
+
+            HttpOperator.SendRequest(additionalParameters, request, response =>
+            {
+                var result = response.TryParseJson<ChallengeRegrantRewardsResponse>();
+                callback?.Try(result);
+            });
+        }
+
+        internal void ResolveUserFailedGrants(string userId
+            , ChallengeResolveFailedGrantsRequest resolveRequest
+            , ResolveUserFailedGrantsOptionalParameters optionalParameters
+            , ResultCallback<ChallengeResolveFailedGrantsResponse> callback)
+        {
+            Report.GetFunctionLog(GetType().Name, logger: optionalParameters?.Logger);
+
+            var error = ApiHelperUtils.CheckForNullOrEmpty(AuthToken
+                , Namespace_
+                , userId
+                , resolveRequest
+                , resolveRequest?.RewardIds
+                , resolveRequest?.Reason);
+            if (error == null && resolveRequest.RewardIds.Length == 0)
+            {
+                error = new Error(ErrorCode.InvalidRequest, "RewardIds is empty.");
+            }
+            if (error != null)
+            {
+                callback?.TryError(error);
+                return;
+            }
+
+            var request = HttpRequestBuilder.CreatePost(BaseUrl + "/v1/admin/namespaces/{namespace}/users/{userId}/rewards/resolve")
+                .WithBearerAuth(AuthToken)
+                .WithContentType(MediaType.ApplicationJson)
+                .Accepts(MediaType.ApplicationJson)
+                .WithPathParam("namespace", Namespace_)
+                .WithPathParam("userId", userId)
+                .WithBody(resolveRequest.ToUtf8Json())
+                .GetResult();
+
+            var additionalParameters = AdditionalHttpParameters.CreateFromOptionalParameters(optionalParameters);
+
+            HttpOperator.SendRequest(additionalParameters, request, response =>
+            {
+                var result = response.TryParseJson<ChallengeResolveFailedGrantsResponse>();
+                callback?.Try(result);
+            });
+        }
+
+        internal void FixUserStreak(string userId
+            , string challengeCode
+            , ChallengeFixStreakRequest fixStreakRequest
+            , FixUserStreakOptionalParameters optionalParameters
+            , ResultCallback<ChallengeFixStreakResponse> callback)
+        {
+            Report.GetFunctionLog(GetType().Name, logger: optionalParameters?.Logger);
+
+            var error = ApiHelperUtils.CheckForNullOrEmpty(AuthToken
+                , Namespace_
+                , userId
+                , challengeCode
+                , fixStreakRequest
+                , fixStreakRequest?.Reason);
+            if (error != null)
+            {
+                callback?.TryError(error);
+                return;
+            }
+
+            var request = HttpRequestBuilder.CreatePut(BaseUrl + "/v1/admin/namespaces/{namespace}/users/{userId}/challenges/{challengeCode}/streak")
+                .WithBearerAuth(AuthToken)
+                .WithContentType(MediaType.ApplicationJson)
+                .Accepts(MediaType.ApplicationJson)
+                .WithPathParam("namespace", Namespace_)
+                .WithPathParam("userId", userId)
+                .WithPathParam("challengeCode", challengeCode)
+                .WithBody(fixStreakRequest.ToUtf8Json())
+                .GetResult();
+
+            var additionalParameters = AdditionalHttpParameters.CreateFromOptionalParameters(optionalParameters);
+
+            HttpOperator.SendRequest(additionalParameters, request, response =>
+            {
+                var result = response.TryParseJson<ChallengeFixStreakResponse>();
+                callback?.Try(result);
+            });
+        }
     }
 }

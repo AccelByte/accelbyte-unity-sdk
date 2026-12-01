@@ -504,5 +504,84 @@ namespace AccelByte.Server
 
             api.UpdateChallengeGoal(challengeCode, goalCode, updateChallengeGoalRequest, optionalParameters, callback);
         }
+
+        public void GetUserChallengeProgress(string userId
+            , string challengeCode
+            , ResultCallback<GoalProgressionResponse> callback
+            , GetUserChallengeProgressOptionalParameters optionalParameters = null)
+        {
+            Report.GetFunctionLog(GetType().Name, logger: optionalParameters?.Logger);
+
+            if (!session.IsValid())
+            {
+                callback?.TryError(ErrorCode.IsNotLoggedIn);
+                return;
+            }
+
+            api.GetUserChallengeProgress(userId, challengeCode, optionalParameters, callback);
+        }
+
+        public void GetFailedGrants(ResultCallback<ChallengeFailedGrantsResponse> callback
+            , GetFailedGrantsOptionalParameters optionalParameters = null)
+        {
+            Report.GetFunctionLog(GetType().Name, logger: optionalParameters?.Logger);
+
+            if (!session.IsValid())
+            {
+                callback?.TryError(ErrorCode.IsNotLoggedIn);
+                return;
+            }
+
+            api.GetFailedGrants(optionalParameters, callback);
+        }
+
+        public void RegrantUserRewards(string userId
+            , ChallengeRegrantRewardsRequest regrantRequest
+            , ResultCallback<ChallengeRegrantRewardsResponse> callback
+            , RegrantUserRewardsOptionalParameters optionalParameters = null)
+        {
+            Report.GetFunctionLog(GetType().Name, logger: optionalParameters?.Logger);
+
+            if (!session.IsValid())
+            {
+                callback?.TryError(ErrorCode.IsNotLoggedIn);
+                return;
+            }
+
+            api.RegrantUserRewards(userId, regrantRequest, optionalParameters, callback);
+        }
+
+        public void ResolveUserFailedGrants(string userId
+            , ChallengeResolveFailedGrantsRequest resolveRequest
+            , ResultCallback<ChallengeResolveFailedGrantsResponse> callback
+            , ResolveUserFailedGrantsOptionalParameters optionalParameters = null)
+        {
+            Report.GetFunctionLog(GetType().Name, logger: optionalParameters?.Logger);
+
+            if (!session.IsValid())
+            {
+                callback?.TryError(ErrorCode.IsNotLoggedIn);
+                return;
+            }
+
+            api.ResolveUserFailedGrants(userId, resolveRequest, optionalParameters, callback);
+        }
+
+        public void FixUserStreak(string userId
+            , string challengeCode
+            , ChallengeFixStreakRequest fixStreakRequest
+            , ResultCallback<ChallengeFixStreakResponse> callback
+            , FixUserStreakOptionalParameters optionalParameters = null)
+        {
+            Report.GetFunctionLog(GetType().Name, logger: optionalParameters?.Logger);
+
+            if (!session.IsValid())
+            {
+                callback?.TryError(ErrorCode.IsNotLoggedIn);
+                return;
+            }
+
+            api.FixUserStreak(userId, challengeCode, fixStreakRequest, optionalParameters, callback);
+        }
     }
 }

@@ -389,9 +389,18 @@ namespace NativeWebSocket
         private readonly object OutgoingMessageLock = new object();
         private readonly object IncomingMessageLock = new object();
 
-        private bool isSending = false;
-        private List<ArraySegment<byte>> sendBytesQueue = new List<ArraySegment<byte>>();
-        private List<ArraySegment<byte>> sendTextQueue = new List<ArraySegment<byte>>();
+        private struct OutgoingMessage
+        {
+            public WebSocketMessageType Type;
+            public ArraySegment<byte> Buffer;
+            public TaskCompletionSource<bool> Completion;
+        }
+
+        // Text and binary share one queue so messages leave in the order they were sent.
+        private readonly Queue<OutgoingMessage> outgoingMessages = new Queue<OutgoingMessage>();
+        // Set while a drain loop is running; guarded by OutgoingMessageLock.
+        private Task outgoingDrainTask;
+        private const int CloseWaitForPendingSendsMs = 1000;
 
         public WebSocket(string url, Dictionary<string, string> headers = null)
         {
@@ -532,101 +541,65 @@ namespace NativeWebSocket
 
         public Task Send(byte[] bytes)
         {
-            // return m_Socket.SendAsync(buffer, WebSocketMessageType.Binary, true, CancellationToken.None);
-            return SendMessage(sendBytesQueue, WebSocketMessageType.Binary, new ArraySegment<byte>(bytes));
+            // Copy: the send happens after this returns, and the caller may reuse its buffer.
+            return SendMessage(WebSocketMessageType.Binary, new ArraySegment<byte>((byte[])bytes?.Clone()));
         }
 
         public Task SendText(string message)
         {
             var encoded = Encoding.UTF8.GetBytes(message);
-
-            // m_Socket.SendAsync(buffer, WebSocketMessageType.Text, true, CancellationToken.None);
-            return SendMessage(sendTextQueue, WebSocketMessageType.Text, new ArraySegment<byte>(encoded, 0, encoded.Length));
+            return SendMessage(WebSocketMessageType.Text, new ArraySegment<byte>(encoded, 0, encoded.Length));
         }
 
-        private async Task SendMessage(List<ArraySegment<byte>> queue, WebSocketMessageType messageType, ArraySegment<byte> buffer)
+        // Never blocks the caller. Sending used to wait synchronously for the TLS write, which held the main thread on
+        // every Lobby and Chat request; now one drain loop on a thread-pool thread sends queued messages in order.
+        private Task SendMessage(WebSocketMessageType messageType, ArraySegment<byte> buffer)
         {
-            // Return control to the calling method immediately.
-            // await Task.Yield ();
-
             // Make sure we have data.
             if (buffer.Count == 0)
             {
-                return;
+                return Task.CompletedTask;
             }
 
-            // The state of the connection is contained in the context Items dictionary.
-            bool sending;
-
+            // Each message gets its own task, so a failed send is reported for that message only.
+            var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             lock (OutgoingMessageLock)
             {
-                sending = isSending;
-
-                // If not, we are now.
-                if (!isSending)
+                outgoingMessages.Enqueue(new OutgoingMessage() { Type = messageType, Buffer = buffer, Completion = completion });
+                if (outgoingDrainTask == null)
                 {
-                    isSending = true;
+                    // The drain loop needs this lock to dequeue, so it cannot finish before the assignment.
+                    outgoingDrainTask = Task.Run(DrainOutgoingMessages);
                 }
             }
+            return completion.Task;
+        }
 
-            if (!sending)
+        private async Task DrainOutgoingMessages()
+        {
+            while (true)
             {
-                // Lock with a timeout, just in case.
-                if (!Monitor.TryEnter(m_Socket, 1000))
+                OutgoingMessage message;
+                lock (OutgoingMessageLock)
                 {
-                    // If we couldn't obtain exclusive access to the socket in one second, something is wrong.
-                    await m_Socket.CloseAsync(WebSocketCloseStatus.InternalServerError, string.Empty, m_CancellationToken);
-                    return;
+                    if (outgoingMessages.Count == 0)
+                    {
+                        outgoingDrainTask = null;
+                        return;
+                    }
+                    message = outgoingMessages.Dequeue();
                 }
 
                 try
                 {
-                    // Send the message synchronously.
-                    var t = m_Socket.SendAsync(buffer, messageType, true, m_CancellationToken);
-                    t.Wait(m_CancellationToken);
+                    await m_Socket.SendAsync(message.Buffer, message.Type, true, m_CancellationToken).ConfigureAwait(false);
+                    message.Completion.TrySetResult(true);
                 }
-                finally
+                catch (Exception ex)
                 {
-                    Monitor.Exit(m_Socket);
+                    // Fault only this message, and keep draining so the messages behind it still go out.
+                    message.Completion.TrySetException(ex);
                 }
-
-                // Note that we've finished sending.
-                lock (OutgoingMessageLock)
-                {
-                    isSending = false;
-                }
-
-                // Handle any queued messages.
-                await HandleQueue(queue, messageType);
-            }
-            else
-            {
-                // Add the message to the queue.
-                lock (OutgoingMessageLock)
-                {
-                    queue.Add(buffer);
-                }
-            }
-        }
-
-        private async Task HandleQueue(List<ArraySegment<byte>> queue, WebSocketMessageType messageType)
-        {
-            var buffer = new ArraySegment<byte>();
-            lock (OutgoingMessageLock)
-            {
-                // Check for an item in the queue.
-                if (queue.Count > 0)
-                {
-                    // Pull it off the top.
-                    buffer = queue[0];
-                    queue.RemoveAt(0);
-                }
-            }
-
-            // Send that message.
-            if (buffer.Count > 0)
-            {
-                await SendMessage(queue, messageType, buffer);
             }
         }
 
@@ -720,6 +693,24 @@ namespace NativeWebSocket
 
         public async Task Close()
         {
+            if (State != WebSocketState.Open)
+            {
+                return;
+            }
+
+            Task pendingSends;
+            lock (OutgoingMessageLock)
+            {
+                pendingSends = outgoingDrainTask;
+            }
+
+            if (pendingSends != null)
+            {
+                // Sends used to finish before the caller could close, so a message sent right before Close still went
+                // out. Keep that: give queued messages a bounded chance to leave first.
+                await Task.WhenAny(pendingSends, Task.Delay(CloseWaitForPendingSendsMs));
+            }
+
             if (State == WebSocketState.Open)
             {
                 await m_Socket.CloseAsync(WebSocketCloseStatus.NormalClosure, string.Empty, m_CancellationToken);

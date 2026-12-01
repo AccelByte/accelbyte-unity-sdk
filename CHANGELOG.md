@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file. See [standard-version] for commit guidelines.
 
+## [17.19.0] (2026-12-01)
+
+
+### Features
+
+* **challenge:** add per-player start, streak and cumulative tracks, missed-cycle recovery, auto-claim, GRANT_FAILED/VOIDED and the failed grant support calls (AAX-3998) 
+
+
+### Bug Fixes
+
+* **challenge:** read an empty or null cycleStart, holdUntil and lastStepCycle as null instead of failing the response, and take a nullable cycle start in RecoverCycle (AAX-3998) 
+* **challenge:** reject an empty reward ID list on regrant and resolve, share the challenge time format and document how Unspecified times are sent (AAX-3998) 
+* **qos:** run the UDP ping off the main thread and stop counting frame time as latency (AAX-4191) 
+* **websocket:** copy binary payloads before queueing, and fault and log a failed send (AAX-4191) 
+* **websocket:** give each queued message its own task so one failed send is reported only for that message (AAX-4191) 
+* **websocket:** log a send cut off by the connection closing at verbose, and log a failed close (AAX-4191) 
+* **websocket:** send on a background thread in order instead of blocking the caller on the socket write (AAX-4191) 
+
+
+### Performance
+
+* **http:** await the send result instead of polling Task.Delay every 25 ms per in-flight request (AAX-4191) 
+
 ## [17.18.0] (2026-11-16)
 
 

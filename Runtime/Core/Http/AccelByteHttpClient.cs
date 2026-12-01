@@ -305,19 +305,20 @@ namespace AccelByte.Core
                         retryDelayMs = Math.Min(retryDelayMs * 2, this.maxDelayMs);
                     }
 
-                    HttpSendResult? sendResult = null;
+                    // Awaiting a completion source instead of polling Task.Delay saves a timer and a task every
+                    // 25 ms per in-flight request. RunContinuationsAsynchronously stops the rest of the request from
+                    // running inline inside the sender's callback; the await still resumes on the caller's context.
+                    var sendCompletion = new System.Threading.Tasks.TaskCompletionSource<HttpSendResult>(
+                        System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
                     Action<HttpSendResult> onSendRequestComplete = (result) =>
                     {
-                        sendResult = result;
+                        sendCompletion.TrySetResult(result);
                     };
                     request.Id = $"{requestUniqueIdentifier}-{retryTimes}";
                     Sender.AddTask(request, onSendRequestComplete, timeoutMs, delayMs, additionalParams);
-                    while (sendResult == null)
-                    {
-                        await AccelByteHttpHelper.HttpDelayOneFrame;
-                    }
-                    httpResponse = sendResult.Value.CallbackResponse;
-                    error = sendResult.Value.CallbackError;
+                    HttpSendResult sendResult = await sendCompletion.Task;
+                    httpResponse = sendResult.CallbackResponse;
+                    error = sendResult.CallbackError;
                 }
                 
                 if (additionalParams.ApiTracker != null)

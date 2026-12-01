@@ -63,55 +63,45 @@ namespace AccelByte.Core
             return result;
         }
 
-        private async void StartPortQueueController(int port, IDebugger debugger)
+        // Pings one queued task, then chains to the next from the completion callback instead of polling every frame.
+        private void StartPortQueueController(int port, IDebugger debugger)
         {
-            bool hasNextTask = false;
-            do
+            CalculateLatencyTask nextTask;
+            lock (portQueue)
             {
-                CalculateLatencyTask nextTask;
-                lock (portQueue)
-                {
-                    nextTask = portQueue[port][0];
-                    portQueue[port].RemoveAt(0);   
-                }
+                nextTask = portQueue[port][0];
+                portQueue[port].RemoveAt(0);
+            }
 
 #if !UNITY_WEBGL || UNITY_EDITOR
-                var optionalParameters = new Utils.Networking.UdpPingOptionalParameters()
-                {
-                    Logger = debugger
-                };
-                optionalParameters.InTimeOutInMs = (uint)timeOutSeconds * 1000;
-                optionalParameters.MaxRetry = pingRetry;
-                AccelByteResult<int, Error> pingResult = AccelByte.Utils.Networking.UdpPing(nextTask.Url, (uint) nextTask.Port, optionalParameters);
+            var optionalParameters = new Utils.Networking.UdpPingOptionalParameters()
+            {
+                Logger = debugger
+            };
+            optionalParameters.InTimeOutInMs = (uint)timeOutSeconds * 1000;
+            optionalParameters.MaxRetry = pingRetry;
+            AccelByteResult<int, Error> pingResult = AccelByte.Utils.Networking.UdpPing(nextTask.Url, (uint) nextTask.Port, optionalParameters);
 #else
-                var optionalParameters = new Utils.Networking.HttpPingOptionalParameters()
-                {
-                    Logger = debugger
-                };
-                optionalParameters.InTimeOutInMs = (uint)timeOutSeconds * 1000;
-                optionalParameters.MaxRetry = pingRetry;
-                AccelByteResult<int, Error> pingResult = AccelByte.Utils.Networking.HttpPing(nextTask.Url, optionalParameters);
+            var optionalParameters = new Utils.Networking.HttpPingOptionalParameters()
+            {
+                Logger = debugger
+            };
+            optionalParameters.InTimeOutInMs = (uint)timeOutSeconds * 1000;
+            optionalParameters.MaxRetry = pingRetry;
+            AccelByteResult<int, Error> pingResult = AccelByte.Utils.Networking.HttpPing(nextTask.Url, optionalParameters);
 #endif
-                bool pingComplete = false;
 
-                pingResult.OnSuccess(ping =>
-                {
-                    nextTask.TaskResult.Resolve(ping);
-                });
-                pingResult.OnFailed(error =>
-                {
-                    nextTask.TaskResult.Reject(error);
-                });
-                pingResult.OnComplete(() =>
-                {
-                    pingComplete = true;
-                });
-                
-                while (!pingComplete)
-                {
-                    await System.Threading.Tasks.Task.Yield();
-                }
-                
+            pingResult.OnSuccess(ping =>
+            {
+                nextTask.TaskResult.Resolve(ping);
+            });
+            pingResult.OnFailed(error =>
+            {
+                nextTask.TaskResult.Reject(error);
+            });
+            pingResult.OnComplete(() =>
+            {
+                bool hasNextTask;
                 lock (portQueue)
                 {
                     hasNextTask = portQueue[port].Count > 0;
@@ -120,8 +110,12 @@ namespace AccelByte.Core
                         portQueue.Remove(port);
                     }
                 }
-            } 
-            while (hasNextTask);
+
+                if (hasNextTask)
+                {
+                    StartPortQueueController(port, debugger);
+                }
+            });
         }
     }
 }

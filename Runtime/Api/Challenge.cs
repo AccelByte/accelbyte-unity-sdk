@@ -278,6 +278,37 @@ namespace AccelByte.Api
             api.EvaluateChallengeProgress(optionalParameters, callback);
         }
 
+        public void RecoverCycle(string challengeCode
+            , DateTime? cycleStart
+            , ResultCallback<ChallengeRecoverCycleResponse> callback
+            , RecoverChallengeCycleOptionalParameters optionalParameters = null)
+        {
+            Report.GetFunctionLog(GetType().Name, logger: optionalParameters?.Logger);
+
+            if (!session.IsValid())
+            {
+                callback?.TryError(ErrorCode.IsNotLoggedIn);
+                return;
+            }
+
+            api.RecoverCycle(challengeCode, cycleStart, optionalParameters, callback);
+        }
+
+        public void RestartStreak(string challengeCode
+            , ResultCallback<ChallengeStreakRestartResponse> callback
+            , RestartChallengeStreakOptionalParameters optionalParameters = null)
+        {
+            Report.GetFunctionLog(GetType().Name, logger: optionalParameters?.Logger);
+
+            if (!session.IsValid())
+            {
+                callback?.TryError(ErrorCode.IsNotLoggedIn);
+                return;
+            }
+
+            api.RestartStreak(challengeCode, optionalParameters, callback);
+        }
+
         public void ListScheduleByGoal(string challengeCode
             , string goalCode
             , ResultCallback<ChallengeListScheduleByGoalResponse> callback)

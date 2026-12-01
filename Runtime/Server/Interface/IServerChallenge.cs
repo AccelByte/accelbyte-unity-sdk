@@ -175,9 +175,78 @@ namespace AccelByte.Server.Interface
         /// <param name="userId">User ID of user to claim rewards for</param>
         /// <param name="claimRewardRequest">Claim reward request model</param>
         /// <param name="callback">Result callback of the user's rewards</param>
+        /// <remarks>
+        /// When only some rewards are granted the request fails with HTTP 422; read the granted and failed rewards
+        /// with <see cref="ChallengePartialClaimError.TryParse"/>. The failed rewards stay owed as GRANT_FAILED.
+        /// </remarks>
         public void ClaimReward(string userId
             , ClaimRewardRequest claimRewardRequest
             , ResultCallback<UserReward[]> callback);
+
+        /// <summary>
+        /// Retrieve a user's progress in a challenge, including the cycles, remaining recoveries and track of the
+        /// challenge models that have them. Needs ADMIN:NAMESPACE:{namespace}:CHALLENGE:PROGRESSION [READ].
+        /// </summary>
+        /// <param name="userId">ID of the user</param>
+        /// <param name="challengeCode">Code of the challenge</param>
+        /// <param name="callback">Returns the user's progress</param>
+        /// <param name="optionalParameters">Goal, tag, period and paging filters, can be null</param>
+        public void GetUserChallengeProgress(string userId
+            , string challengeCode
+            , ResultCallback<GoalProgressionResponse> callback
+            , GetUserChallengeProgressOptionalParameters optionalParameters = null);
+
+        /// <summary>
+        /// List the rewards of the namespace whose grant failed and are still owed (GRANT_FAILED), oldest update first.
+        /// Needs ADMIN:NAMESPACE:{namespace}:CHALLENGE:REWARD [READ].
+        /// </summary>
+        /// <param name="callback">Returns the failed grants</param>
+        /// <param name="optionalParameters">User, challenge, ambiguity and paging filters, can be null</param>
+        public void GetFailedGrants(ResultCallback<ChallengeFailedGrantsResponse> callback
+            , GetFailedGrantsOptionalParameters optionalParameters = null);
+
+        /// <summary>
+        /// Grant the failed rewards of a user again. Needs ADMIN:NAMESPACE:{namespace}:CHALLENGE:REWARD [UPDATE].
+        /// When any reward is not granted the request fails with HTTP 422 (<see cref="ErrorCode.ChallengeUnprocessableEntity"/>);
+        /// read the granted and failed rewards with <see cref="ChallengePartialClaimError.TryParse"/>. A statistic reward whose
+        /// earlier outcome is unknown fails with <see cref="ErrorCode.ChallengeRewardGrantOutcomeUnknown"/> unless ConfirmAmbiguous is set.
+        /// </summary>
+        /// <param name="userId">ID of the user the rewards belong to</param>
+        /// <param name="regrantRequest">IDs of the rewards to grant again; an empty list fails with InvalidRequest</param>
+        /// <param name="callback">Returns the granted rewards</param>
+        /// <param name="optionalParameters">Optional parameters, can be null</param>
+        public void RegrantUserRewards(string userId
+            , ChallengeRegrantRewardsRequest regrantRequest
+            , ResultCallback<ChallengeRegrantRewardsResponse> callback
+            , RegrantUserRewardsOptionalParameters optionalParameters = null);
+
+        /// <summary>
+        /// Set failed rewards of a user to VOIDED without granting them: they are no longer owed. Rewards that cannot be
+        /// resolved are listed in the response with a reason. Needs ADMIN:NAMESPACE:{namespace}:CHALLENGE:REWARD [UPDATE].
+        /// </summary>
+        /// <param name="userId">ID of the user the rewards belong to</param>
+        /// <param name="resolveRequest">IDs of the rewards to resolve and why; an empty list or no reason fails with InvalidRequest</param>
+        /// <param name="callback">Returns the resolved and not resolved rewards</param>
+        /// <param name="optionalParameters">Optional parameters, can be null</param>
+        public void ResolveUserFailedGrants(string userId
+            , ChallengeResolveFailedGrantsRequest resolveRequest
+            , ResultCallback<ChallengeResolveFailedGrantsResponse> callback
+            , ResolveUserFailedGrantsOptionalParameters optionalParameters = null);
+
+        /// <summary>
+        /// Set the streak of a player in a streak challenge, and clear a held break.
+        /// Needs ADMIN:NAMESPACE:{namespace}:CHALLENGE:PROGRESSION [UPDATE].
+        /// </summary>
+        /// <param name="userId">ID of the player</param>
+        /// <param name="challengeCode">Code of the streak challenge</param>
+        /// <param name="fixStreakRequest">The step to set and why</param>
+        /// <param name="callback">Returns the player's streak before and after the fix</param>
+        /// <param name="optionalParameters">Optional parameters, can be null</param>
+        public void FixUserStreak(string userId
+            , string challengeCode
+            , ChallengeFixStreakRequest fixStreakRequest
+            , ResultCallback<ChallengeFixStreakResponse> callback
+            , FixUserStreakOptionalParameters optionalParameters = null);
 
         /// <summary>
         /// Retrieve a list of a specified user's rewards in the current namespace.

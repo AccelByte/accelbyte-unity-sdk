@@ -5,6 +5,7 @@
 using AccelByte.Core;
 using AccelByte.Models;
 using AccelByte.Utils;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -431,6 +432,87 @@ namespace AccelByte.Api
                 {
                     callback?.TryError(result.Error);
                 };
+            });
+        }
+
+        /// <summary>
+        /// Formats a challenge time the way the challenge endpoints take it: RFC 3339 UTC without fractional seconds.
+        /// A Local time is converted to UTC; a time of Unspecified kind is taken as UTC, like the times in challenge responses.
+        /// </summary>
+        internal static string FormatChallengeTime(DateTime time)
+        {
+            DateTime utc = time.Kind == DateTimeKind.Local ? time.ToUniversalTime() : time;
+            return utc.ToString(dateTimeFormat, DateTimeFormatInfo.InvariantInfo);
+        }
+
+        internal void RecoverCycle(string challengeCode
+            , DateTime? cycleStart
+            , RecoverChallengeCycleOptionalParameters optionalParameters
+            , ResultCallback<ChallengeRecoverCycleResponse> callback)
+        {
+            Report.GetFunctionLog(GetType().Name, logger: optionalParameters?.Logger);
+
+            var error = ApiHelperUtils.CheckForNullOrEmpty(challengeCode
+                , Namespace_
+                , AuthToken);
+            if (error == null && (cycleStart == null || cycleStart.Value == default(DateTime)))
+            {
+                error = new Error(ErrorCode.InvalidRequest, "cycleStart is not set.");
+            }
+
+            if (error != null)
+            {
+                callback?.TryError(error);
+                return;
+            }
+
+            // The cycle start goes into the path as-is ("2026-11-25T00:10:00Z"): it only holds digits, '-', 'T', ':' and 'Z',
+            // and this unescaped form is the one the backend is proven to accept.
+            var request = HttpRequestBuilder.CreatePost(BaseUrl + "/v1/public/namespaces/{namespace}/users/me/challenges/{challengeCode}/cycles/"
+                    + FormatChallengeTime(cycleStart.Value) + "/recover")
+                .WithBearerAuth(AuthToken)
+                .Accepts(MediaType.ApplicationJson)
+                .WithPathParam("namespace", Config.Namespace)
+                .WithPathParam("challengeCode", challengeCode)
+                .GetResult();
+
+            var additionalParameters = AdditionalHttpParameters.CreateFromOptionalParameters(optionalParameters);
+
+            HttpOperator.SendRequest(additionalParameters, request, response =>
+            {
+                var result = response.TryParseJson<ChallengeRecoverCycleResponse>();
+                callback?.Try(result);
+            });
+        }
+
+        internal void RestartStreak(string challengeCode
+            , RestartChallengeStreakOptionalParameters optionalParameters
+            , ResultCallback<ChallengeStreakRestartResponse> callback)
+        {
+            Report.GetFunctionLog(GetType().Name, logger: optionalParameters?.Logger);
+
+            var error = ApiHelperUtils.CheckForNullOrEmpty(challengeCode
+                , Namespace_
+                , AuthToken);
+            if (error != null)
+            {
+                callback?.TryError(error);
+                return;
+            }
+
+            var request = HttpRequestBuilder.CreatePost(BaseUrl + "/v1/public/namespaces/{namespace}/users/me/challenges/{challengeCode}/streak-restart")
+                .WithBearerAuth(AuthToken)
+                .Accepts(MediaType.ApplicationJson)
+                .WithPathParam("namespace", Config.Namespace)
+                .WithPathParam("challengeCode", challengeCode)
+                .GetResult();
+
+            var additionalParameters = AdditionalHttpParameters.CreateFromOptionalParameters(optionalParameters);
+
+            HttpOperator.SendRequest(additionalParameters, request, response =>
+            {
+                var result = response.TryParseJson<ChallengeStreakRestartResponse>();
+                callback?.Try(result);
             });
         }
 

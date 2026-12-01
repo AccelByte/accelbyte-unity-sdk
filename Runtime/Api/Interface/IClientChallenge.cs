@@ -88,8 +88,42 @@ namespace AccelByte.Api.Interface
         /// </summary>
         /// <param name="rewardIDs">List of rewardID to be claimed</param>
         /// <param name="callback">Api Result Callback</param>
+        /// <remarks>
+        /// When only some rewards are granted the request fails with HTTP 422; read the granted and failed rewards
+        /// with <see cref="ChallengePartialClaimError.TryParse"/>. The failed rewards stay owed as GRANT_FAILED.
+        /// </remarks>
         public void ClaimReward(string[] rewardIDs
             , ResultCallback<UserReward[]> callback);
+
+        /// <summary>
+        /// Send a request to recover a missed cycle of a challenge. The cost is taken from the challenge config in its
+        /// recovery currency, and the rewards of the cycle are granted at once. A cycle that cannot be recovered fails with
+        /// <see cref="ErrorCode.ChallengeRecoveryNotAvailable"/>, a paid recovery the player cannot afford with
+        /// <see cref="ErrorCode.ChallengeRecoveryInsufficientBalance"/>, and a recovery already running for the player with
+        /// <see cref="ErrorCode.ChallengeRecoveryInProgress"/>.
+        /// </summary>
+        /// <param name="challengeCode">Code of the challenge</param>
+        /// <param name="cycleStart">Start of the missed cycle, as listed in the Cycles or the Track.PendingBreak of the progress response.
+        /// Null or unset fails with InvalidRequest. A Local time is converted to UTC; a time of Unspecified kind
+        /// (for example from new DateTime(...)) is taken as UTC.</param>
+        /// <param name="callback">Returns the granted rewards</param>
+        /// <param name="optionalParameters">Optional parameters, can be null</param>
+        public void RecoverCycle(string challengeCode
+            , DateTime? cycleStart
+            , ResultCallback<ChallengeRecoverCycleResponse> callback
+            , RecoverChallengeCycleOptionalParameters optionalParameters = null);
+
+        /// <summary>
+        /// Send a request to start a held streak over. A streak break that can still be recovered is held; this ends the
+        /// hold as a new run whose Day 1 is the held cycle. Without a held break it fails with
+        /// <see cref="ErrorCode.ChallengeRecoveryNotAvailable"/>.
+        /// </summary>
+        /// <param name="challengeCode">Code of the streak challenge</param>
+        /// <param name="callback">Returns the new run and step</param>
+        /// <param name="optionalParameters">Optional parameters, can be null</param>
+        public void RestartStreak(string challengeCode
+            , ResultCallback<ChallengeStreakRestartResponse> callback
+            , RestartChallengeStreakOptionalParameters optionalParameters = null);
 
         /// <summary>
         /// Send a request to attempt to evaluate the current user's challenge progress

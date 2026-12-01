@@ -206,12 +206,49 @@ namespace Core.Websocket
             try
             {
                 sharedMemory?.ServiceTracker?.OnSendingWebsocketRequest(message, sharedMemory?.Logger);
-                webSocket.SendText(message);
+                webSocket.SendText(message).ContinueWith(LogSendFailure
+                    , System.Threading.CancellationToken.None
+                    , System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted
+                    , CallerContextScheduler());
             }
             catch (Exception e)
             {
                 throw new WebSocketUnexpectedException("Unexpected websocket exception.", e);
             }
+        }
+
+        // The send runs in the background now, so a failure only shows up on the returned task. A send cut off by the
+        // connection closing is expected and logged quietly; the close itself is reported through OnClose.
+        private void LogSendFailure(System.Threading.Tasks.Task sendTask)
+        {
+            Exception cause = sendTask.Exception?.GetBaseException();
+            if (IsCausedByClosing(cause))
+            {
+                sharedMemory?.Logger?.LogVerbose($"Websocket send dropped as the connection closed: {cause.Message}");
+                return;
+            }
+            sharedMemory?.Logger?.LogWarning($"Websocket send failed: {cause?.Message}");
+        }
+
+        private static bool IsCausedByClosing(Exception cause)
+        {
+            return cause is OperationCanceledException
+                || cause is ObjectDisposedException
+                || (cause is System.Net.WebSockets.WebSocketException webSocketException
+                    && webSocketException.WebSocketErrorCode == System.Net.WebSockets.WebSocketError.InvalidState);
+        }
+
+        private void LogCloseFailure(System.Threading.Tasks.Task closeTask)
+        {
+            sharedMemory?.Logger?.LogWarning($"Websocket close failed: {closeTask.Exception?.GetBaseException().Message}");
+        }
+
+        // Custom loggers may touch Unity APIs, so log on the caller's context when there is one.
+        private static System.Threading.Tasks.TaskScheduler CallerContextScheduler()
+        {
+            return System.Threading.SynchronizationContext.Current != null
+                ? System.Threading.Tasks.TaskScheduler.FromCurrentSynchronizationContext()
+                : System.Threading.Tasks.TaskScheduler.Default;
         }
 
         public void Ping()
@@ -229,7 +266,11 @@ namespace Core.Websocket
 
             try
             {
-                webSocket.Close();
+                // Close is async, so an exception from the socket's close only shows up on its task.
+                webSocket.Close().ContinueWith(LogCloseFailure
+                    , System.Threading.CancellationToken.None
+                    , System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted
+                    , CallerContextScheduler());
             }
             catch (Exception e)
             {
