@@ -2399,8 +2399,9 @@ namespace AccelByte.Api
         /// </summary>
         /// <param name="platformType">Other platform's type (Google, Steam, Facebook, etc)</param>
         /// <param name="platformTicket">Ticket / token from other platform to be linked to </param>
+        /// <param name="optionalParameters">Optional parameters, e.g. the Steam App ID that issued the ticket</param>
         /// <param name="callback">Returns a Result via callback when completed</param>
-        internal void LinkOtherPlatform(PlatformType platformType
+        public void LinkOtherPlatform(PlatformType platformType
             , string platformTicket
             , LinkOtherPlatformOptionalParameters optionalParameters
             , ResultCallback callback)
@@ -2451,8 +2452,9 @@ namespace AccelByte.Api
         /// </summary>
         /// <param name="platformId">Specify platform's type, string type of this field makes support OpenID Connect (OIDC)</param>
         /// <param name="platformTicket">Ticket / token from other platform to be linked to </param>
+        /// <param name="optionalParameters">Optional parameters, e.g. the Steam App ID that issued the ticket</param>
         /// <param name="callback">Returns a Result via callback when completed</param>
-        internal void LinkOtherPlatformId(string platformId
+        public void LinkOtherPlatformId(string platformId
             , string platformTicket
             , LinkOtherPlatformOptionalParameters optionalParameters
             , ResultCallback callback)
@@ -2505,9 +2507,9 @@ namespace AccelByte.Api
         /// </summary>
         /// <param name="platformType">Platform ID string, supports OpenID Connect (OIDC)</param>
         /// <param name="platformTicket">Ticket / token from the platform</param>
-        /// <param name="optionalParameters">Optional parameters</param>
+        /// <param name="optionalParameters">Optional parameters, e.g. the Steam App ID that issued the ticket</param>
         /// <param name="callback">Returns a Result via callback when completed</param>
-        internal void ForcePlatformLinkV3(UserPlatformType platformType
+        public void ForcePlatformLinkV3(UserPlatformType platformType
             , string platformTicket
             , ForcePlatformLinkV3OptionalParameters optionalParameters
             , ResultCallback callback)

@@ -487,6 +487,11 @@ public class OAuth2 : ApiBase
             requestBuilder = requestBuilder.WithFormParam("serviceLabel", optionalParameters.ServiceLabel);
         }
 
+        if (!string.IsNullOrWhiteSpace(optionalParameters?.AppId))
+        {
+            requestBuilder = requestBuilder.WithFormParam("appId", optionalParameters.AppId);
+        }
+
         var request = requestBuilder.GetResult();
         var additionalParameters = AdditionalHttpParameters.CreateFromOptionalParameters(optionalParameters);
 
@@ -1519,6 +1524,11 @@ public class OAuth2 : ApiBase
         if (!string.IsNullOrEmpty(optionalParameters?.ServiceLabel))
         {
             requestBuilder = requestBuilder.WithFormParam("serviceLabel", optionalParameters.ServiceLabel);
+        }
+
+        if (!string.IsNullOrWhiteSpace(optionalParameters?.AppId))
+        {
+            requestBuilder = requestBuilder.WithFormParam("appId", optionalParameters.AppId);
         }
 
         var request = requestBuilder.GetResult();

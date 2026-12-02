@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. See [standard-version] for commit guidelines.
 
+## [17.20.0] (2026-12-02)
+
+
+### Features
+
+* **user:** send optional Steam appId on platform login and link (AAX-3992) 
+
+
+### Bug Fixes
+
+* **user:** omit a whitespace-only Steam appId and document when it is sent (AAX-3992) 
+
 ## [17.19.0] (2026-12-01)
 
 

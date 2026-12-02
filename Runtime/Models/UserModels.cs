@@ -1131,6 +1131,13 @@ namespace AccelByte.Models
         /// If need skip set cookie. Default is false
         /// </summary>
         public bool SkipSetCookie;
+
+        /// <summary>
+        /// The application ID on the platform that issued the token, e.g. the Steam App ID. Only Steam reads it today.
+        /// Optional while the namespace has a single App ID; required once the namespace enables multiple App IDs.
+        /// Sent as the appId form field only when it has a non-whitespace value; null, empty or whitespace omits it.
+        /// </summary>
+        public string AppId = null;
     }
 
     [Preserve]
@@ -1271,7 +1278,12 @@ namespace AccelByte.Models
     [Preserve]
     public class LinkOtherPlatformOptionalParameters : OptionalParametersBase
     {
-
+        /// <summary>
+        /// The application ID on the platform that issued the ticket, e.g. the Steam App ID. Only Steam reads it today.
+        /// Optional while the namespace has a single App ID; required once the namespace enables multiple App IDs.
+        /// Sent as the appId form field only when it has a non-whitespace value; null, empty or whitespace omits it.
+        /// </summary>
+        public string AppId = null;
     }
 
     [Preserve]
@@ -1283,7 +1295,12 @@ namespace AccelByte.Models
     [Preserve]
     public class ForcePlatformLinkV3OptionalParameters : OptionalParametersBase
     {
-
+        /// <summary>
+        /// The application ID on the platform that issued the ticket, e.g. the Steam App ID. Only Steam reads it today.
+        /// Optional while the namespace has a single App ID; required once the namespace enables multiple App IDs.
+        /// Sent as the appId form field only when it has a non-whitespace value; null, empty or whitespace omits it.
+        /// </summary>
+        public string AppId = null;
     }
 
     [Preserve]
@@ -1694,6 +1711,13 @@ namespace AccelByte.Models
         /// If need skip set cookie. Default is false
         /// </summary>
         public bool SkipSetCookie;
+
+        /// <summary>
+        /// The application ID on the platform that issued the token, e.g. the Steam App ID. Only Steam reads it today.
+        /// Optional while the namespace has a single App ID; required once the namespace enables multiple App IDs.
+        /// Sent as the appId form field only when it has a non-whitespace value; null, empty or whitespace omits it.
+        /// </summary>
+        public string AppId = null;
     }
 
     [Preserve]

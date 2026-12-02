@@ -665,15 +665,21 @@ namespace AccelByte.Api
 
             string url = BaseUrl + "/v3/public/namespaces/{namespace}/users/me/platforms/{platformId}";
 
-            var request = HttpRequestBuilder
+            var requestBuilder = HttpRequestBuilder
                 .CreatePost(url)
                 .WithPathParam("namespace", Namespace_)
                 .WithPathParam("platformId", requestModel.PlatformId)
                 .WithFormParam("ticket", requestParameter.Ticket)
                 .WithBearerAuth(Session.AuthorizationToken)
                 .Accepts(MediaType.ApplicationJson)
-                .WithContentType(MediaType.ApplicationForm)
-                .GetResult();
+                .WithContentType(MediaType.ApplicationForm);
+
+            if (!string.IsNullOrWhiteSpace(optionalParameters?.AppId))
+            {
+                requestBuilder = requestBuilder.WithFormParam("appId", optionalParameters.AppId);
+            }
+
+            var request = requestBuilder.GetResult();
             var additionalParameters = AdditionalHttpParameters.CreateFromOptionalParameters(optionalParameters);
 
             HttpOperator.SendRequest(additionalParameters, request, response =>
@@ -708,15 +714,21 @@ namespace AccelByte.Api
 
             string url = BaseUrl + "/v3/public/namespaces/{namespace}/users/me/platforms/{platformId}/force";
 
-            var request = HttpRequestBuilder
+            var requestBuilder = HttpRequestBuilder
                 .CreatePost(url)
                 .WithPathParam("namespace", Namespace_)
                 .WithPathParam("platformId", requestModel.PlatformId)
                 .WithFormParam("ticket", requestParameter.Ticket)
                 .WithBearerAuth(Session.AuthorizationToken)
                 .Accepts(MediaType.ApplicationJson)
-                .WithContentType(MediaType.ApplicationForm)
-                .GetResult();
+                .WithContentType(MediaType.ApplicationForm);
+
+            if (!string.IsNullOrWhiteSpace(optionalParameters?.AppId))
+            {
+                requestBuilder = requestBuilder.WithFormParam("appId", optionalParameters.AppId);
+            }
+
+            var request = requestBuilder.GetResult();
             var additionalParameters = AdditionalHttpParameters.CreateFromOptionalParameters(optionalParameters);
 
             HttpOperator.SendRequest(additionalParameters, request, response =>
