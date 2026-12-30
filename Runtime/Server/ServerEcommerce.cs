@@ -435,6 +435,8 @@ namespace AccelByte.Server
         /// <summary>
         /// Get Items by criteria Endpoint Version 2. Set ItemCriteria fields as null if you don't want to specify the criteria.
         /// The result callback will returns a ItemPagingSlicedResult that contains Items within it.
+        /// By default only items matching criteria.SectionExclusive are returned; set criteria.IgnoreSectionExclusive
+        /// to true to get both normal and section-exclusive items.
         /// </summary>
         /// <param name="criteria">Criteria to search items</param>
         /// <param name="callback">Returns a Result that contains ItemPagingSlicedResult via callback when completed.</param>

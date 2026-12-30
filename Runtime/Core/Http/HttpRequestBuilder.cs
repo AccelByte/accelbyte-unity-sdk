@@ -463,8 +463,20 @@ namespace AccelByte.Core
             return this.result;
         }
 
-        private class HttpRequestPrototype : IHttpRequest
+        /// <summary>
+        /// Lets the HTTP client resend this request when an attempt gets no response (NetworkError).
+        /// GET/HEAD/OPTIONS are resent anyway; set this only on a request that is safe to repeat,
+        /// never on one that may already have changed server state (purchase, wallet debit).
+        /// </summary>
+        internal HttpRequestBuilder ResendOnNetworkError()
         {
+            this.result.ResendOnNetworkError = true;
+            return this;
+        }
+
+        private class HttpRequestPrototype : IHttpRequest, IHttpRequestResendPolicy
+        {
+            public bool ResendOnNetworkError { get; set; }
             public string Id { get; set; }
             public string Method { get; set; }
             public string Url { get; set; }

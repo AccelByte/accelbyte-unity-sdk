@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file. See [standard-version] for commit guidelines.
 
+## [17.21.0] (2026-12-30)
+
+
+### Features
+
+* **ecommerce:** add item ownership limit fields, grant outcomes, ownership status, ownership settings and order ownership preview (AAX-4150) 
+* **ecommerce:** add ItemCriteriaV3.IgnoreSectionExclusive so the server items-by-criteria query can omit sectionExclusive 
+
+
+### Bug Fixes
+
+* **entitlement:** read purchasable and validated from the purchase condition response 
+* **http:** resend a GET or the token refresh when the connection drops (14005), never a write 
+* **http:** resend with the refreshed token after a 401, instead of the expired one that then clears the session 
+
 ## [17.20.0] (2026-12-02)
 
 

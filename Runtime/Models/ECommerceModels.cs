@@ -276,6 +276,125 @@ namespace AccelByte.Models
         Paypal 
     }
 
+    /// <summary>
+    /// What one granted copy of an item with an ownership limit became.
+    /// </summary>
+    [JsonConverter(typeof(ECommerceTolerantStringEnumConverter)), System.Serializable]
+    public enum GrantOutcomeType
+    {
+        /// <summary>
+        /// Not set, or a value this SDK version does not know.
+        /// </summary>
+        None = 0,
+        /// <summary>
+        /// The copy was granted as an entitlement.
+        /// </summary>
+        [EnumMember(Value = "GRANTED")]
+        Granted,
+        /// <summary>
+        /// The player was at the item's limit, so the copy was converted into its value.
+        /// </summary>
+        [EnumMember(Value = "CONVERTED")]
+        Converted,
+        /// <summary>
+        /// The copy was granted although the player was at the item's limit.
+        /// </summary>
+        [EnumMember(Value = "GRANTED_OVER_LIMIT")]
+        GrantedOverLimit
+    }
+
+    /// <summary>
+    /// The rule that decided what a converted copy pays.
+    /// </summary>
+    [JsonConverter(typeof(ECommerceTolerantStringEnumConverter)), System.Serializable]
+    public enum OwnershipValueSource
+    {
+        /// <summary>
+        /// Not set, or a value this SDK version does not know.
+        /// </summary>
+        None = 0,
+        [EnumMember(Value = "LOOTBOX_OVERRIDE")]
+        LootBoxOverride,
+        [EnumMember(Value = "SOURCE_OVERRIDE")]
+        SourceOverride,
+        [EnumMember(Value = "DUPLICATE_VALUE")]
+        DuplicateValue
+    }
+
+    /// <summary>
+    /// Whether the value of a converted copy reached the player's wallet.
+    /// </summary>
+    [JsonConverter(typeof(ECommerceTolerantStringEnumConverter)), System.Serializable]
+    public enum OwnershipPayoutState
+    {
+        /// <summary>
+        /// Not set, or a value this SDK version does not know.
+        /// </summary>
+        None = 0,
+        [EnumMember(Value = "PAID")]
+        Paid,
+        /// <summary>
+        /// The wallet credit failed. Retry the transaction; for a loot box, resend the open with the same request id.
+        /// </summary>
+        [EnumMember(Value = "FAILED")]
+        Failed
+    }
+
+    /// <summary>
+    /// What an order would do with an item, from the order ownership preview.
+    /// </summary>
+    [JsonConverter(typeof(ECommerceTolerantStringEnumConverter)), System.Serializable]
+    public enum OrderOwnershipPreviewOutcome
+    {
+        /// <summary>
+        /// Not set, or a value this SDK version does not know.
+        /// </summary>
+        None = 0,
+        [EnumMember(Value = "GRANT")]
+        Grant,
+        /// <summary>
+        /// The player is at the item's limit, so the copies would be converted into their value.
+        /// </summary>
+        [EnumMember(Value = "CONVERT")]
+        Convert
+    }
+
+    [JsonConverter(typeof(ECommerceTolerantStringEnumConverter)), System.Serializable]
+    public enum OwnershipValueType
+    {
+        /// <summary>
+        /// Not set, or a value this SDK version does not know.
+        /// </summary>
+        None = 0,
+        [EnumMember(Value = "CURRENCY")]
+        Currency
+    }
+
+    /// <summary>
+    /// Reads an e-commerce enum from its string value. A value this SDK version does not know is read as None
+    /// (or null for a nullable field), so a value added on the backend later does not fail the whole response.
+    /// </summary>
+    [Preserve]
+    internal class ECommerceTolerantStringEnumConverter : StringEnumConverter
+    {
+        [Preserve]
+        public ECommerceTolerantStringEnumConverter()
+        {
+        }
+
+        public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
+        {
+            try
+            {
+                return base.ReadJson(reader, objectType, existingValue, serializer);
+            }
+            catch (JsonSerializationException)
+            {
+                return Nullable.GetUnderlyingType(objectType) != null ? null : Activator.CreateInstance(objectType);
+            }
+        }
+    }
+
     #endregion
 
     #region Wallet
@@ -522,6 +641,10 @@ namespace AccelByte.Models
         [DataMember] public string TargetNamespace;
         [DataMember] public string ItemName;
         [DataMember] public bool SectionExclusive;
+        /// <summary>
+        /// When true, the query does not filter by section exclusivity and SectionExclusive is ignored.
+        /// </summary>
+        [DataMember] public bool IgnoreSectionExclusive = false;
         [DataMember] public int? Offset;
         [DataMember] public int? Limit;
         [DataMember] public string[] SortBy;
@@ -615,6 +738,134 @@ namespace AccelByte.Models
     {
         [DataMember] public int rewardCount;
         [DataMember] public ItemRewards[] rewards;
+        /// <summary>
+        /// True when the box holds items with an ownership limit, directly or inside a bundle. Opening such boxes is capped
+        /// per action by OwnershipLimitConfig.MaxLimitedLootBoxUseCount.
+        /// </summary>
+        [DataMember(Name = "hasLimitedItems")] public bool HasLimitedItems;
+    }
+
+    /// <summary>
+    /// What a copy of an item above its ownership limit is converted into.
+    /// </summary>
+    [DataContract, Preserve]
+    public class OwnershipValue
+    {
+        /// <summary>
+        /// Currency is the only type today.
+        /// </summary>
+        [DataMember(Name = "type")] public OwnershipValueType Type;
+        /// <summary>
+        /// The namespace that owns the currency: the game or the publisher namespace.
+        /// </summary>
+        [DataMember(Name = "currencyNamespace")] public string CurrencyNamespace;
+        [DataMember(Name = "currencyCode")] public string CurrencyCode;
+        /// <summary>
+        /// The amount paid for each converted copy.
+        /// </summary>
+        [DataMember(Name = "amount")] public long Amount;
+    }
+
+    /// <summary>
+    /// An item's ownership limit, as the game sees it.
+    /// </summary>
+    [DataContract, Preserve]
+    public class ItemOwnershipLimit
+    {
+        /// <summary>
+        /// The most copies a player can hold.
+        /// </summary>
+        [DataMember(Name = "maxOwnershipPerUser")] public int MaxOwnershipPerUser;
+        /// <summary>
+        /// What each copy above the limit is converted into.
+        /// </summary>
+        [DataMember(Name = "duplicateValue")] public OwnershipValue DuplicateValue;
+    }
+
+    /// <summary>
+    /// What one granted copy of an item with an ownership limit became. Copies of items without a limit are not listed.
+    /// </summary>
+    [DataContract, Preserve]
+    public class GrantOutcome
+    {
+        [DataMember(Name = "itemId")] public string ItemId;
+        /// <summary>
+        /// Position of this copy among the copies of the item in this grant, from 0.
+        /// </summary>
+        [DataMember(Name = "unitIndex")] public int UnitIndex;
+        [DataMember(Name = "outcome")] public GrantOutcomeType Outcome;
+        /// <summary>
+        /// The entitlement created for this copy. Set for Granted and GrantedOverLimit.
+        /// </summary>
+        [DataMember(Name = "entitlementId")] public string EntitlementId;
+        /// <summary>
+        /// What this copy paid. Set for Converted.
+        /// </summary>
+        [DataMember(Name = "value")] public OwnershipValue Value;
+        /// <summary>
+        /// The rule that decided the value. Set for Converted.
+        /// </summary>
+        [DataMember(Name = "valueSource")] public OwnershipValueSource ValueSource;
+        /// <summary>
+        /// The ownership ledger row of this copy. Set for Converted and GrantedOverLimit.
+        /// </summary>
+        [DataMember(Name = "ledgerId")] public string LedgerId;
+        /// <summary>
+        /// Set for Converted: Paid, or Failed when the wallet credit failed and the transaction must be retried.
+        /// </summary>
+        [DataMember(Name = "payoutState")] public OwnershipPayoutState PayoutState;
+        /// <summary>
+        /// The transaction of the grant. Set for Converted and GrantedOverLimit.
+        /// </summary>
+        [DataMember(Name = "transactionId")] public string TransactionId;
+    }
+
+    /// <summary>
+    /// A player's ownership of one item.
+    /// </summary>
+    [DataContract, Preserve]
+    public class ItemOwnershipStatus
+    {
+        [DataMember(Name = "itemId")] public string ItemId;
+        /// <summary>
+        /// The most copies the player can hold. -1 means no limit.
+        /// </summary>
+        [DataMember(Name = "maxOwnershipPerUser")] public int MaxOwnershipPerUser;
+        /// <summary>
+        /// The copies the player holds.
+        /// </summary>
+        [DataMember(Name = "held")] public int Held;
+        /// <summary>
+        /// The copies the player can still get before more copies are converted. -1 means no limit.
+        /// </summary>
+        [DataMember(Name = "remaining")] public int Remaining;
+    }
+
+    /// <summary>
+    /// The namespace's ownership limit settings, as the game sees them.
+    /// </summary>
+    [DataContract, Preserve]
+    public class OwnershipLimitConfig
+    {
+        /// <summary>
+        /// False means ownership limits are off in the namespace: show no "Owned" labels and no open-at-once cap.
+        /// </summary>
+        [DataMember(Name = "enabled")] public bool Enabled;
+        /// <summary>
+        /// The most loot boxes with limited items (LootBoxConfig.HasLimitedItems) a player can open in one action.
+        /// A larger use count fails with ErrorCode.LimitedLootBoxUseCountExceeded.
+        /// </summary>
+        [DataMember(Name = "maxLimitedLootBoxUseCount")] public int MaxLimitedLootBoxUseCount;
+    }
+
+    [Preserve]
+    public class GetItemOwnershipStatusOptionalParameters : OptionalParametersBase
+    {
+    }
+
+    [Preserve]
+    public class GetOwnershipLimitConfigOptionalParameters : OptionalParametersBase
+    {
     }
 
     [DataContract, Preserve]
@@ -671,6 +922,11 @@ namespace AccelByte.Models
         [DataMember(Name = "sellable")] public bool Sellable;
         [DataMember(Name = "sectionExclusive")] public bool SectionExclusive;
         [DataMember(Name = "boundItemIds")] public string[] BoundItemIds;
+        [DataMember(Name = "lootBoxConfig")] public LootBoxConfig LootBoxConfig;
+        /// <summary>
+        /// The item's ownership limit. Null when the item has no limit.
+        /// </summary>
+        [DataMember(Name = "ownershipLimit")] public ItemOwnershipLimit OwnershipLimit;
     }
 
     [DataContract, Preserve]
@@ -732,6 +988,10 @@ namespace AccelByte.Models
         [DataMember] public LootBoxConfig lootBoxConfig;
         // Whether flexible pricing applied, only applied if itemType is BUNDLE
         [DataMember(Name = "flexible")] public bool Flexible;
+        /// <summary>
+        /// The item's ownership limit. Null when the item has no limit.
+        /// </summary>
+        [DataMember(Name = "ownershipLimit")] public ItemOwnershipLimit OwnershipLimit;
     }
 
     [DataContract, Preserve]
@@ -1036,6 +1296,76 @@ namespace AccelByte.Models
         [DataMember] public DateTime updatedAt;
         [DataMember(Name = "deduction")] public int Deduction;
         [DataMember(Name = "deductionDetails")] public OrderDeductionDetail[] DeductionDetails;
+        /// <summary>
+        /// Set once the order is fulfilled: one entry per copy of an item with an ownership limit. Items without a limit are not listed.
+        /// </summary>
+        [DataMember(Name = "grantOutcomes")] public GrantOutcome[] GrantOutcomes;
+    }
+
+    [DataContract, Preserve]
+    public class OrderOwnershipPreviewRequest
+    {
+        /// <summary>
+        /// The item or bundle to buy.
+        /// </summary>
+        [DataMember(Name = "itemId")] public string ItemId;
+        /// <summary>
+        /// 1 or more. A flexible bundle is always previewed with 1, as the order does.
+        /// </summary>
+        [DataMember(Name = "quantity")] public int Quantity = 1;
+    }
+
+    [DataContract, Preserve]
+    public class OrderOwnershipPreviewItem
+    {
+        [DataMember(Name = "itemId")] public string ItemId;
+        [DataMember(Name = "quantity")] public int Quantity;
+        /// <summary>
+        /// Grant, or Convert when the player is at the item's limit.
+        /// </summary>
+        [DataMember(Name = "outcome")] public OrderOwnershipPreviewOutcome Outcome;
+        /// <summary>
+        /// What each converted copy pays. Set for Convert.
+        /// </summary>
+        [DataMember(Name = "value")] public OwnershipValue Value;
+    }
+
+    /// <summary>
+    /// What buying an item or bundle would give. It is advisory: the order is checked again when it is created.
+    /// </summary>
+    [DataContract, Preserve]
+    public class OrderOwnershipPreview
+    {
+        [DataMember(Name = "itemId")] public string ItemId;
+        /// <summary>
+        /// True when the order would fail before payment, with ErrorCode.
+        /// </summary>
+        [DataMember(Name = "blocked")] public bool Blocked;
+        /// <summary>
+        /// Set when blocked: the error the order would return (32179, ErrorCode.ItemOwnershipLimitExceeded).
+        /// </summary>
+        [DataMember(Name = "errorCode")] public int ErrorCode;
+        /// <summary>
+        /// Set when blocked: the limited item that blocks the order.
+        /// </summary>
+        [DataMember(Name = "blockingItemId")] public string BlockingItemId;
+        /// <summary>
+        /// Set when blocked: the copies of the blocking item the player holds.
+        /// </summary>
+        [DataMember(Name = "held")] public int Held;
+        /// <summary>
+        /// Set when blocked: the copies of the blocking item the player can still get.
+        /// </summary>
+        [DataMember(Name = "remaining")] public int Remaining;
+        /// <summary>
+        /// One entry per item. Empty when blocked.
+        /// </summary>
+        [DataMember(Name = "items")] public OrderOwnershipPreviewItem[] Items;
+    }
+
+    [Preserve]
+    public class PreviewOrderOwnershipOptionalParameters : OptionalParametersBase
+    {
     }
 
     [DataContract, Preserve]
@@ -1239,6 +1569,10 @@ namespace AccelByte.Models
         [DataMember] public bool replayed;
         [DataMember] public EntitlementReward[] rewards;
         [DataMember] public LootBoxConfig lootBoxConfig;
+        /// <summary>
+        /// From a loot box open: one entry per copy of a rewarded item that has an ownership limit. Items without a limit are not listed.
+        /// </summary>
+        [DataMember(Name = "grantOutcomes")] public GrantOutcome[] GrantOutcomes;
     }
 
     [Preserve]
@@ -1642,6 +1976,11 @@ namespace AccelByte.Models
         [DataMember] public EntitlementSummary[] entitlementSummaries;
         [DataMember] public CreditSummary[] creditSummaries;
         [DataMember(Name = "subscriptionSummaries")] public SubscriptionSummary[] subscriptionSummaries;
+        /// <summary>
+        /// One entry per copy of an item with an ownership limit. Items without a limit are not listed.
+        /// Converted copies that were paid also appear in creditSummaries.
+        /// </summary>
+        [DataMember(Name = "grantOutcomes")] public GrantOutcome[] GrantOutcomes;
     }
 
     #endregion
@@ -1694,7 +2033,9 @@ namespace AccelByte.Models
     public class PlatformPredicateValidateResults
     {
         [DataMember] public string predicateName;
+        [Obsolete("Always null: the service sends \"validated\" instead. Use validated.")]
         [DataMember] public string validate;
+        [DataMember] public bool validated;
         [DataMember] public string[] matched;
         [DataMember] public string[] unmatched;
     }
@@ -1716,8 +2057,17 @@ namespace AccelByte.Models
     {
         [DataMember] public string itemId;
         [DataMember] public string sku;
-        [DataMember] public bool purchaseable;
+        [Obsolete("Misspelled. Use purchasable.")]
+        [DataMember(Name = "purchasable")] public bool purchaseable;
         [DataMember] public PlatformValidateDetails[] validateDetails;
+
+#pragma warning disable CS0618 // purchaseable stays a field, so code built against it keeps working
+        public bool purchasable
+        {
+            get => purchaseable;
+            set => purchaseable = value;
+        }
+#pragma warning restore CS0618
     }
 
     #endregion

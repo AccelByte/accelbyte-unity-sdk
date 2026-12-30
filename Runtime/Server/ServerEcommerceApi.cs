@@ -262,7 +262,8 @@ namespace AccelByte.Server
                 .WithQueryParam("availableDate", (criteria.AvailableDate != DateTime.MinValue) ? availableDate : string.Empty)
                 .WithQueryParam("targetNamespace", (criteria.TargetNamespace != null)? criteria.TargetNamespace : string.Empty)
                 .WithQueryParam("itemName", (criteria.ItemName != null)? criteria.ItemName : string.Empty)
-                .WithQueryParam("sectionExclusive", (criteria.SectionExclusive) ? "true" : "false")
+                // An empty value omits the parameter, so the backend returns both normal and section-exclusive items.
+                .WithQueryParam("sectionExclusive", criteria.IgnoreSectionExclusive ? string.Empty : (criteria.SectionExclusive ? "true" : "false"))
                 .WithQueryParam("offset", (criteria.Offset >= 0) ? criteria.Offset.ToString() : string.Empty)
                 .WithQueryParam("limit", (criteria.Limit >= 0)? criteria.Limit.ToString() : string.Empty)
                 .WithQueryParam("sortBy", (criteria.SortBy != null)? string.Join(",",criteria.SortBy) : string.Empty)

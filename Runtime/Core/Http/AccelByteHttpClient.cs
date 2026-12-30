@@ -273,14 +273,14 @@ namespace AccelByte.Core
 
                     state = RequestState.Resumed;
                     stopwatch.Restart();
-                    if (IsBearerAuthRequestPaused())
+                    // Always re-apply: the header still carries the token the request was built with, and after a
+                    // successful refresh that token is the expired one. Re-sending it returns another 401, which
+                    // then clears the session even though the refresh worked.
+                    request.Headers.Remove("Authorization");
+                    ApplyImplicitAuthorization(request, out Error applyErr);
+                    if (applyErr.Code != ErrorCode.None)
                     {
-                        request.Headers.Remove("Authorization");
-                        ApplyImplicitAuthorization(request, out Error applyErr);
-                        if (applyErr.Code != ErrorCode.None)
-                        {
-                            return new HttpSendResult(null, applyErr);
-                        }
+                        return new HttpSendResult(null, applyErr);
                     }
                 }
 
@@ -331,7 +331,7 @@ namespace AccelByte.Core
                     GlobalApiTracker.NewHttpResponseReceived(request, httpResponse);
                 }
 
-                if (httpResponse == null)
+                if (httpResponse == null && !IsResendableAfterNoResponse(request, error))
                 {
                     return new HttpSendResult(httpResponse, error);
                 }
@@ -489,15 +489,15 @@ namespace AccelByte.Core
 
                     state = RequestState.Resumed;
                     stopwatch.Restart();
-                    if(IsBearerAuthRequestPaused())
+                    // Always re-apply: the header still carries the token the request was built with, and after a
+                    // successful refresh that token is the expired one. Re-sending it returns another 401, which
+                    // then clears the session even though the refresh worked.
+                    request.Headers.Remove("Authorization");
+                    this.ApplyImplicitAuthorization(request, out Error applyError);
+                    if (applyError.Code != ErrorCode.None)
                     {
-                        request.Headers.Remove("Authorization");
-                        this.ApplyImplicitAuthorization(request, out Error applyError);
-                        if (applyError.Code != ErrorCode.None)
-                        {
-                            callback?.Invoke(null, applyAuthErr);
-                            yield break;
-                        }
+                        callback?.Invoke(null, applyError);
+                        yield break;
                     }
                 }
 
@@ -544,7 +544,7 @@ namespace AccelByte.Core
                     GlobalApiTracker.NewHttpResponseReceived(request, httpResponse);
                 }
 
-                if (httpResponse == null)
+                if (httpResponse == null && !IsResendableAfterNoResponse(request, error))
                 {
                     callback?.Invoke(httpResponse, error);
                     yield break;
@@ -720,6 +720,10 @@ namespace AccelByte.Core
                 onNetworkError?.Invoke(httpRequest);
                 requireToRetry = true;
             }
+            else if (httpResponse == null)
+            {
+                requireToRetry = false;
+            }
             else if (HttpErrorParser.IsHasServerError(httpResponse))
             {
                 onServerError?.Invoke(httpRequest);
@@ -732,8 +736,32 @@ namespace AccelByte.Core
             return requireToRetry;
         }
 
-        private bool IsBearerAuthRequestPaused() 
-        { 
+        /// <summary>
+        /// Whether a request whose attempt got no HTTP response (NetworkError: connection reset, DNS failure,
+        /// Wi-Fi drop) may be sent again. The server may already have run the first attempt, so only methods
+        /// that do not change state, and requests flagged as safe (the OAuth refresh-token grant), qualify.
+        /// A POST/PUT/PATCH/DELETE is never resent: it could debit a wallet or grant a purchase twice.
+        /// </summary>
+        internal static bool IsResendableAfterNoResponse(IHttpRequest request, Error error)
+        {
+            if (request == null || error == null || error.Code != ErrorCode.NetworkError)
+            {
+                return false;
+            }
+
+            switch (request.Method?.ToUpperInvariant())
+            {
+                case HttpRequestBuilder.GetMethod:
+                case "HEAD":
+                case "OPTIONS":
+                    return true;
+            }
+
+            return request is IHttpRequestResendPolicy policy && policy.ResendOnNetworkError;
+        }
+
+        private bool IsBearerAuthRequestPaused()
+        {
             return isBanDetected;
         }
         private void PauseBearerAuthRequest()

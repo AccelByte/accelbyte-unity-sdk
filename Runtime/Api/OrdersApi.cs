@@ -364,5 +364,44 @@ namespace AccelByte.Api
                 callback?.TryOk(result.Value);
             });
         }
+
+        internal void PreviewOrderOwnership(OrderOwnershipPreviewRequest previewRequest
+            , PreviewOrderOwnershipOptionalParameters optionalParameters
+            , ResultCallback<OrderOwnershipPreview> callback)
+        {
+            Report.GetFunctionLog(GetType().Name, logger: optionalParameters?.Logger);
+
+            var error = ApiHelperUtils.CheckForNullOrEmpty(previewRequest
+                , Namespace_
+                , AuthToken
+                , Session.UserId);
+            if (error == null && string.IsNullOrEmpty(previewRequest.ItemId))
+            {
+                error = new Error(ErrorCode.InvalidRequest, nameof(previewRequest.ItemId) + " cannot be null or empty");
+            }
+
+            if (error != null)
+            {
+                callback?.TryError(error);
+                return;
+            }
+
+            var request = HttpRequestBuilder
+                .CreatePost(BaseUrl + "/public/namespaces/{namespace}/users/{userId}/orders/preview")
+                .WithPathParam("namespace", Namespace_)
+                .WithPathParam("userId", Session.UserId)
+                .WithBearerAuth(AuthToken)
+                .WithJsonBody(previewRequest)
+                .Accepts(MediaType.ApplicationJson)
+                .GetResult();
+
+            var additionalParameters = AdditionalHttpParameters.CreateFromOptionalParameters(optionalParameters);
+
+            HttpOperator.SendRequest(additionalParameters, request, response =>
+            {
+                var result = response.TryParseJson<OrderOwnershipPreview>();
+                callback?.Try(result);
+            });
+        }
     }
 }

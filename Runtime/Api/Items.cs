@@ -376,5 +376,47 @@ namespace AccelByte.Api
             coroutineRunner.Run(
                 api.GetEstimatedPrice(itemIds, region, callback));
         }
+
+        /// <summary>
+        /// Get the current user's ownership of items: each item's ownership limit, the copies the user holds and how many more
+        /// they can get before more copies are converted. Use it to show "Owned" and to cap the quantity before checkout.
+        /// </summary>
+        /// <param name="itemIds">The items to read.</param>
+        /// <param name="callback">Returns one ItemOwnershipStatus per item via callback when completed. -1 means no limit.</param>
+        /// <param name="optionalParameters">Optional parameters.</param>
+        public void GetItemOwnershipStatus(string[] itemIds
+            , ResultCallback<ItemOwnershipStatus[]> callback
+            , GetItemOwnershipStatusOptionalParameters optionalParameters = null)
+        {
+            Report.GetFunctionLog(GetType().Name, logger: optionalParameters?.Logger);
+
+            if (!session.IsValid())
+            {
+                callback?.TryError(ErrorCode.IsNotLoggedIn);
+                return;
+            }
+
+            api.GetItemOwnershipStatus(itemIds, optionalParameters, callback);
+        }
+
+        /// <summary>
+        /// Get the namespace's ownership limit settings: whether limits are on, and the most loot boxes with limited items
+        /// a player can open in one action.
+        /// </summary>
+        /// <param name="callback">Returns the OwnershipLimitConfig via callback when completed.</param>
+        /// <param name="optionalParameters">Optional parameters.</param>
+        public void GetOwnershipLimitConfig(ResultCallback<OwnershipLimitConfig> callback
+            , GetOwnershipLimitConfigOptionalParameters optionalParameters = null)
+        {
+            Report.GetFunctionLog(GetType().Name, logger: optionalParameters?.Logger);
+
+            if (!session.IsValid())
+            {
+                callback?.TryError(ErrorCode.IsNotLoggedIn);
+                return;
+            }
+
+            api.GetOwnershipLimitConfig(optionalParameters, callback);
+        }
     }
 }

@@ -323,6 +323,30 @@ namespace AccelByte.Api
                 , callback);
         }
 
+        /// <summary>
+        /// Preview what buying an item or bundle would give the current user under item ownership limits: whether the order
+        /// would be blocked (ErrorCode.ItemOwnershipLimitExceeded), and which items it would grant or convert into currency.
+        /// Not to be confused with PreviewOrderPriceWithDiscountCode. The preview is advisory: the order is checked again when
+        /// it is created, so CreateOrder can still fail with ErrorCode.ItemOwnershipLimitExceeded.
+        /// </summary>
+        /// <param name="request">The item or bundle and the quantity to buy.</param>
+        /// <param name="callback">Returns the OrderOwnershipPreview via callback when completed.</param>
+        /// <param name="optionalParameters">Optional parameters.</param>
+        public void PreviewOrderOwnership(OrderOwnershipPreviewRequest request
+            , ResultCallback<OrderOwnershipPreview> callback
+            , PreviewOrderOwnershipOptionalParameters optionalParameters = null)
+        {
+            Report.GetFunctionLog(GetType().Name, logger: optionalParameters?.Logger);
+
+            if (!session.IsValid())
+            {
+                callback?.TryError(ErrorCode.IsNotLoggedIn);
+                return;
+            }
+
+            api.PreviewOrderOwnership(request, optionalParameters, callback);
+        }
+
         #region PredefinedEvents
 
         private void SendPredefinedEventPayload(List<PredefinedPaymentModel> model)

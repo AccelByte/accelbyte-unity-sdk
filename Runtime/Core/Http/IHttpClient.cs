@@ -28,7 +28,16 @@ namespace AccelByte.Core {
         DateTime Timestamp { get; set; }
     }
 
-    public interface IHttpResponse 
+    /// <summary>
+    /// Implemented by requests that can say they are safe to send again when the previous attempt got no response.
+    /// Only use for requests whose repeat cannot change server state twice, e.g. the OAuth refresh-token grant.
+    /// </summary>
+    internal interface IHttpRequestResendPolicy
+    {
+        bool ResendOnNetworkError { get; }
+    }
+
+    public interface IHttpResponse
     {
         string Url { get; }
         string Method { get; }

@@ -371,6 +371,10 @@ namespace AccelByte.Core
         EntitlementUseCountIsInsufficientException = 31176,
         PermanentItemAlreadyOwned = 31177,
         EntitlementOutOfTimeRangeException = 31178,
+        /// <summary>
+        /// A loot box with limited items was opened with a use count above OwnershipLimitConfig.MaxLimitedLootBoxUseCount.
+        /// </summary>
+        LimitedLootBoxUseCountExceeded = 31186,
         DistributionReceiverNotFound = 31241,
         DistributionReceiverAlreadyExist = 31271,
         OrderPriceMismatch = 32121,
@@ -382,6 +386,11 @@ namespace AccelByte.Core
         ExceedItemMaxCountPerUser = 32175,
         ExceedItemMaxCount = 32176,
         OrderNotCancelable = 32177,
+        /// <summary>
+        /// The player already holds the most copies of the item allowed, or the quantity is more than they can still hold.
+        /// The error's messageVariables carry itemId, held and remaining (as strings).
+        /// </summary>
+        ItemOwnershipLimitExceeded = 32179,
         PaymentOrderNotFoundException = 33141,
         PaymentOrderChargeTransactionNotFoundException = 33142,
         InvalidPaymentOrderStatusException = 33171,
@@ -411,6 +420,10 @@ namespace AccelByte.Core
         CodeRedeemptionNotStarted = 37177,
         CodeRedeemptionAlreadyEnded = 37178,
         MaxRedeemCountPerCodePerCampaignExceeded = 37179,
+        /// <summary>
+        /// The value of a converted copy could not be paid into the wallet. Retry the transaction.
+        /// </summary>
+        OwnershipPayoutFailed = 38173,
         AchievementTooManyRequests = 40153,
         SeasonPassDefaultLanguageRequiredException = 49121,
         SeasonPassInvalidTimeRangeException = 49122,

@@ -825,6 +825,7 @@ public class OAuth2 : ApiBase
             .WithFormParam("grant_type", "refresh_token")
             .WithFormParam("refresh_token", refreshToken)
             .AddAdditionalData("flightId", AccelByteSDK.FlightId)
+            .ResendOnNetworkError()
             .GetResult();
 
         request.Priority = 0;
@@ -869,6 +870,7 @@ public class OAuth2 : ApiBase
             .WithFormParam("grant_type", "refresh_token")
             .WithFormParam("refresh_token", refreshToken)
             .AddAdditionalData("flightId", AccelByteSDK.FlightId)
+            .ResendOnNetworkError()
             .GetResult();
 
         request.Priority = 0;
@@ -1592,6 +1594,7 @@ public class OAuth2 : ApiBase
             .WithFormParam("grant_type", "refresh_token")
             .WithFormParam("refresh_token", refreshToken)
             .AddAdditionalData("flightId", AccelByteSDK.FlightId)
+            .ResendOnNetworkError()
             .GetResult();
 
         request.Priority = 0;

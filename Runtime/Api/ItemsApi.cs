@@ -491,5 +491,72 @@ namespace AccelByte.Api
 
             callback?.Try(result);
         }
+
+        internal void GetItemOwnershipStatus(string[] itemIds
+            , GetItemOwnershipStatusOptionalParameters optionalParameters
+            , ResultCallback<ItemOwnershipStatus[]> callback)
+        {
+            Report.GetFunctionLog(GetType().Name, logger: optionalParameters?.Logger);
+
+            var error = ApiHelperUtils.CheckForNullOrEmpty(itemIds
+                , Namespace_
+                , AuthToken
+                , Session.UserId);
+            if (error == null && (itemIds.Length == 0 || Array.Exists(itemIds, string.IsNullOrEmpty)))
+            {
+                error = new Error(ErrorCode.InvalidRequest, nameof(itemIds) + " cannot be empty or hold an empty item id");
+            }
+
+            if (error != null)
+            {
+                callback?.TryError(error);
+                return;
+            }
+
+            var request = HttpRequestBuilder
+                .CreateGet(BaseUrl + "/public/namespaces/{namespace}/users/{userId}/items/ownershipStatus")
+                .WithPathParam("namespace", Namespace_)
+                .WithPathParam("userId", Session.UserId)
+                .WithQueryParam("itemIds", string.Join(",", itemIds))
+                .WithBearerAuth(AuthToken)
+                .Accepts(MediaType.ApplicationJson)
+                .GetResult();
+
+            var additionalParameters = AdditionalHttpParameters.CreateFromOptionalParameters(optionalParameters);
+
+            HttpOperator.SendRequest(additionalParameters, request, response =>
+            {
+                var result = response.TryParseJson<ItemOwnershipStatus[]>();
+                callback?.Try(result);
+            });
+        }
+
+        internal void GetOwnershipLimitConfig(GetOwnershipLimitConfigOptionalParameters optionalParameters
+            , ResultCallback<OwnershipLimitConfig> callback)
+        {
+            Report.GetFunctionLog(GetType().Name, logger: optionalParameters?.Logger);
+
+            var error = ApiHelperUtils.CheckForNullOrEmpty(Namespace_, AuthToken);
+            if (error != null)
+            {
+                callback?.TryError(error);
+                return;
+            }
+
+            var request = HttpRequestBuilder
+                .CreateGet(BaseUrl + "/public/namespaces/{namespace}/ownershipLimit/config")
+                .WithPathParam("namespace", Namespace_)
+                .WithBearerAuth(AuthToken)
+                .Accepts(MediaType.ApplicationJson)
+                .GetResult();
+
+            var additionalParameters = AdditionalHttpParameters.CreateFromOptionalParameters(optionalParameters);
+
+            HttpOperator.SendRequest(additionalParameters, request, response =>
+            {
+                var result = response.TryParseJson<OwnershipLimitConfig>();
+                callback?.Try(result);
+            });
+        }
     }
 }
